@@ -8,6 +8,7 @@ export const ELEMENT_CATEGORIES = {
   highBeamLeft: 'front',
   highBeamRight: 'front',
   highBeamAll: 'front',
+  biXenonShutterBoth: 'front',
   daytimeLeft: 'front',
   daytimeRight: 'front',
   daytimeAll: 'front',

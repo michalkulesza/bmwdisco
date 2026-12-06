@@ -29,6 +29,8 @@ const EquipmentSection = ({ car }: { car: DetectedCar }) => {
   const { setVehicleFacts } = useSessionActions();
   const facts = car.actionContext?.facts ?? UNKNOWN_FACTS;
   const validations = car.actionContext?.validations ?? NO_VALIDATIONS;
+  const isFrm3Xenon =
+    facts.headlightType === 'xenon' && car.modules.some((module) => module.sgbd === 'FRM3');
   const ready = phase === 'ready' && safeForEdit;
   const options = HEADLIGHT_TYPES.map((value) => ({ value, label: t(`equipment.${value}`) }));
   const handleChange = useCallback(
@@ -74,6 +76,11 @@ const EquipmentSection = ({ car }: { car: DetectedCar }) => {
           <Text variant="small" tone="muted">
             {t('equipment.explanation')}
           </Text>
+          {isFrm3Xenon ? (
+            <Text variant="small" tone="muted">
+              {t('equipment.frm3XenonTestNote')}
+            </Text>
+          ) : null}
           {facts.conflict ? (
             <Text variant="small" tone="destructive">
               {t('equipment.conflict')}

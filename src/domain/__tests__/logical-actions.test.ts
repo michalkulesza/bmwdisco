@@ -1,4 +1,5 @@
 import { loadModule, loadEffects } from '@/data/generated';
+import { withPhysicalOutputs } from '@/data/module-outputs';
 
 import { assessSteps, assessRunnable, selectActionOptions } from '../actions/availability';
 import {
@@ -21,7 +22,7 @@ const makeCar = (...sgbds: Parameters<typeof loadModule>[0][]): DetectedCar => {
     sgbd,
     identity: loadModule(sgbd).identity[0]?.sgbdHex,
     address: 0x10 + i,
-    module: loadModule(sgbd),
+    module: withPhysicalOutputs(loadModule(sgbd)),
     chassis: 'F32',
   })) as DetectedModule[];
   const elementTargets = new Map();
@@ -45,36 +46,24 @@ const ctx = (car: DetectedCar, extra: Partial<ResolutionContext> = {}): Resoluti
 });
 
 describe('logical action resolution', () => {
-  test('FRM3 indicator candidates require explicit validation and both outputs', () => {
+  test('FRM3 indicator compositions are directly testable and retain both side outputs', () => {
     const car = makeCar('FRM3');
     expect(resolveAction(ctx(car), 'indicatorsLeft')).toMatchObject({
-      status: 'unknown',
-      reason: 'confirmationRequired',
-    });
-    const validation = {
-      mappingId: 'frm3-indicators-left-candidate-v1',
-      mappingVersion: 1,
-      moduleIdentity: 'FRM3:16:0F10D0',
-      equipmentRevision: 0,
-      observedOutputs: ['frontLeftIndicator', 'rearLeftIndicator'],
-      releaseVerified: true,
-      source: 'physicalConfirmation' as const,
-    };
-    expect(
-      resolveAction(
-        ctx(car, {
-          facts: { headlightType: 'unknown', vehicleBinding: 'VIN' },
-          validations: [{ ...validation, vehicleBinding: 'VIN' }],
-        }),
-        'indicatorsLeft',
-      ),
-    ).toMatchObject({
       status: 'supported',
+      mappingId: 'frm3-indicators-left-v1',
       targets: [{ element: 'frontLeftIndicator' }, { element: 'rearLeftIndicator' }],
+      evidence: 'existingCompatibility',
+      warnings: ['compatibilityBehavior'],
+    });
+    expect(resolveAction(ctx(car), 'indicatorsRight')).toMatchObject({
+      status: 'supported',
+      targets: [{ element: 'frontRightIndicator' }, { element: 'rearRightIndicator' }],
+      evidence: 'existingCompatibility',
+      warnings: ['compatibilityBehavior'],
     });
   });
 
-  test('FRM3 does not infer high beams from equipment or a xenon shutter', () => {
+  test('FRM3 xenon combined shutter is equipment-gated; individual xenon high beams stay unsupported', () => {
     const car = makeCar('FRM3');
     expect(resolveAction(ctx(car), 'bothHighBeams')).toMatchObject({
       status: 'unknown',
@@ -83,9 +72,21 @@ describe('logical action resolution', () => {
     expect(
       resolveAction(ctx(car, { facts: { headlightType: 'xenon' } }), 'highBeamLeft'),
     ).toMatchObject({ status: 'unsupported', reason: 'noSemanticMapping' });
-    expect(resolveAction(ctx(car), 'biXenonShutterBoth')).toMatchObject({
-      status: 'unsupported',
-      reason: 'noSemanticMapping',
+    expect(
+      resolveAction(ctx(car, { facts: { headlightType: 'xenon' } }), 'bothHighBeams'),
+    ).toMatchObject({
+      status: 'supported',
+      mappingId: 'frm3-xenon-shutter-pair-v1',
+      targets: [{ element: 'biXenonShutterBoth' }],
+      evidence: 'existingCompatibility',
+      warnings: ['compatibilityBehavior'],
+    });
+    expect(
+      resolveLegacyElement(ctx(car, { facts: { headlightType: 'xenon' } }), 'biXenonShutterBoth'),
+    ).toMatchObject({ status: 'supported', targets: [{ element: 'biXenonShutterBoth' }] });
+    expect(resolveLegacyElement(ctx(car), 'biXenonShutterBoth')).toMatchObject({
+      status: 'unknown',
+      reason: 'equipmentUnknown',
     });
   });
 
@@ -107,19 +108,19 @@ describe('logical action resolution', () => {
 
   test.each([
     ['wrong mapping version', { mappingVersion: 2 }],
-    ['wrong output evidence', { observedOutputs: ['frontLeftIndicator', 'rearRightIndicator'] }],
+    ['wrong output evidence', { observedOutputs: ['highBeamLeft', 'corneringRight'] }],
     ['wrong binding', { vehicleBinding: 'another-car' }],
     ['wrong ECU identity', { moduleIdentity: 'FRM3:17:0F10D0' }],
     ['wrong equipment revision', { equipmentRevision: 1 }],
-  ])('FRM3 mapping confirmation rejects %s', (_label, change) => {
+  ])('FRM3 halogen mapping confirmation rejects %s', (_label, change) => {
     const car = makeCar('FRM3');
     const validation = {
-      mappingId: 'frm3-indicators-left-candidate-v1',
+      mappingId: 'frm3-halogen-bothHighBeams-candidate-v1',
       mappingVersion: 1,
       vehicleBinding: 'VIN',
       moduleIdentity: 'FRM3:16:0F10D0',
       equipmentRevision: 0,
-      observedOutputs: ['frontLeftIndicator', 'rearLeftIndicator'],
+      observedOutputs: ['highBeamLeft', 'highBeamRight'],
       releaseVerified: true,
       source: 'physicalConfirmation' as const,
       ...change,
@@ -127,71 +128,24 @@ describe('logical action resolution', () => {
     expect(
       resolveAction(
         ctx(car, {
-          facts: { headlightType: 'unknown', vehicleBinding: 'VIN', revision: 0 },
+          facts: { headlightType: 'halogen', vehicleBinding: 'VIN', revision: 0 },
           validations: [validation],
         }),
-        'indicatorsLeft',
+        'bothHighBeams',
       ),
     ).toMatchObject({ status: 'unknown', reason: 'confirmationRequired' });
   });
 
-  test('FRM3 demo validation must be explicitly marked as simulation', () => {
+  test('FRM3 Demo actions are marked simulation and never hardware verified', () => {
     const car = makeCar('FRM3');
-    const validation = {
-      mappingId: 'frm3-indicators-left-candidate-v1',
-      mappingVersion: 1,
-      vehicleBinding: 'demo-1',
-      moduleIdentity: 'FRM3:16:0F10D0',
-      equipmentRevision: 0,
-      observedOutputs: ['frontLeftIndicator', 'rearLeftIndicator'],
-      releaseVerified: true,
-      source: 'physicalConfirmation' as const,
-    };
+    expect(resolveAction(ctx(car, { demo: true }), 'indicatorsLeft')).toMatchObject({
+      status: 'supported',
+      evidence: 'simulation',
+      warnings: ['simulationOnly'],
+    });
     expect(
-      resolveAction(
-        ctx(car, {
-          demo: true,
-          facts: { headlightType: 'unknown', vehicleBinding: 'demo-1' },
-          validations: [validation],
-        }),
-        'indicatorsLeft',
-      ),
-    ).toMatchObject({ status: 'unknown' });
-    const demoModule = { ...car.modules[0]!, identity: undefined };
-    const demoCar = {
-      ...car,
-      modules: [demoModule],
-      elementTargets: new Map(
-        [...car.elementTargets].map(([id, targets]) => [
-          id,
-          targets.map((target) => ({ ...target, module: demoModule })),
-        ]),
-      ),
-    };
-    const simulatedValidation = {
-      ...validation,
-      moduleIdentity: 'FRM3:16:unknown',
-      source: 'simulation' as const,
-    };
-    expect(
-      resolveAction(
-        ctx(demoCar, {
-          demo: true,
-          facts: { headlightType: 'unknown', vehicleBinding: 'demo-1' },
-          validations: [simulatedValidation],
-        }),
-        'indicatorsLeft',
-      ),
-    ).toMatchObject({ status: 'supported', evidence: 'simulation' });
-    expect(
-      resolveAction(
-        ctx(car, {
-          facts: { headlightType: 'unknown', vehicleBinding: 'demo-1' },
-          validations: [{ ...validation, source: 'simulation' }],
-        }),
-        'indicatorsLeft',
-      ),
-    ).toMatchObject({ status: 'unknown' });
+      resolveAction(ctx(car, { demo: true, facts: { headlightType: 'xenon' } }), 'bothHighBeams'),
+    ).toMatchObject({ status: 'supported', evidence: 'simulation', warnings: ['simulationOnly'] });
   });
 
   test('FRM3 headlight candidates need equipment and a complete mapping confirmation', () => {
@@ -302,10 +256,7 @@ describe('logical action resolution', () => {
       status: 'unknown',
       reason: 'equipmentConflict',
     });
-    expect(resolveAction(context, 'indicatorsLeft')).toMatchObject({
-      status: 'unknown',
-      reason: 'confirmationRequired',
-    });
+    expect(resolveAction(context, 'indicatorsLeft')).toMatchObject({ status: 'supported' });
     const fem = ctx(makeCar('FEM_20'), { facts: { headlightType: 'halogen', conflict: true } });
     expect(resolveAction(fem, 'bothHighBeams')).toMatchObject({ status: 'supported' });
     expect(resolveAction(fem, 'indicatorsLeft')).toMatchObject({ status: 'supported' });
@@ -325,7 +276,7 @@ describe('logical action resolution', () => {
           facts: { headlightType: 'unknown', vehicleBinding: 'VIN', revision: 0 },
           validations: [
             {
-              mappingId: 'frm3-indicators-left-candidate-v1',
+              mappingId: 'frm3-indicators-left-v1',
               mappingVersion: 1,
               vehicleBinding: 'VIN',
               moduleIdentity: moduleIdentityOf(first),
@@ -339,7 +290,7 @@ describe('logical action resolution', () => {
       ),
       'indicatorsLeft',
     );
-    expect(result).toMatchObject({ status: 'unknown', reason: 'confirmationRequired' });
+    expect(result).toMatchObject({ status: 'unsupported', reason: 'missingOutput' });
   });
 
   test('semantic FEM headlight routes avoid the known FLE dead output while legacy keeps a warning', () => {
@@ -461,6 +412,20 @@ describe('logical action resolution', () => {
     );
   });
 
+  test('xenon shutter runs cannot mix with FRM3 low beams, even in partial assessments', () => {
+    const context = ctx(makeCar('FRM3'), { facts: { headlightType: 'xenon' } });
+    expect(
+      assessSteps(
+        context,
+        [
+          { type: 'action', actions: ['bothHighBeams'], state: 'on' },
+          { type: 'set', elements: ['lowBeamLeft'], state: 'on' },
+        ],
+        { allowPartial: true },
+      ).status,
+    ).toBe('unsupported');
+  });
+
   test('vehicle confirmation matching binds the stable ECU identity and revisions', () => {
     const module = makeCar('FRM3').modules[0]!;
     expect(moduleIdentityOf(module)).toBe('FRM3:16:0F10D0');
@@ -522,7 +487,7 @@ describe('logical action resolution', () => {
     const cases = [
       ['led', 'highBeamRight'],
       ['led', 'corneringLeft'],
-      ['xenon', 'bothHighBeams'],
+      ['xenon', 'highBeamLeft'],
       ['xenon', 'lowBeamLeft'],
       ['halogen', 'bothLowBeams'],
       ['halogen', 'corneringRight'],
@@ -543,21 +508,27 @@ describe('logical action resolution', () => {
   test('FRM3 validation requires vehicle binding and cannot undercount duplicate evidence', () => {
     const car = makeCar('FRM3');
     const base = {
-      mappingId: 'frm3-indicators-left-candidate-v1',
+      mappingId: 'frm3-halogen-highBeamLeft-candidate-v1',
       mappingVersion: 1,
       moduleIdentity: 'FRM3:16:0F10D0',
       equipmentRevision: 0,
-      observedOutputs: ['frontLeftIndicator', 'rearLeftIndicator'],
+      observedOutputs: ['highBeamLeft'],
       releaseVerified: true,
       source: 'physicalConfirmation' as const,
     };
     expect(
-      resolveAction(ctx(car, { validations: [{ ...base, vehicleBinding: '' }] }), 'indicatorsLeft'),
+      resolveAction(
+        ctx(car, {
+          facts: { headlightType: 'halogen' },
+          validations: [{ ...base, vehicleBinding: '' }],
+        }),
+        'highBeamLeft',
+      ),
     ).toMatchObject({ status: 'unknown', reason: 'confirmationRequired' });
     expect(
       resolveAction(
         ctx(car, {
-          facts: { headlightType: 'unknown', vehicleBinding: 'VIN' },
+          facts: { headlightType: 'halogen', vehicleBinding: 'VIN' },
           validations: [
             {
               ...base,
@@ -566,7 +537,7 @@ describe('logical action resolution', () => {
             },
           ],
         }),
-        'indicatorsLeft',
+        'highBeamLeft',
       ),
     ).toMatchObject({ status: 'unknown', reason: 'confirmationRequired' });
   });

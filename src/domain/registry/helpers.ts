@@ -6,6 +6,7 @@ import {
   IDENTIFICATION,
   SERIES_HINTS,
 } from '@/data/generated';
+import { withPhysicalOutputs } from '@/data/module-outputs';
 import type { IdentificationEntry, TypeCodeEntry } from '@/data/types';
 import { bytesToAscii, hex } from '@/protocol/bytes';
 
@@ -42,7 +43,7 @@ export const toDetectedModule = (entry: IdentificationEntry): DetectedModule => 
     sgbd,
     identity: entry.sgbdHex,
     address: entry.adrIndex,
-    module: loadModule(sgbd),
+    module: withPhysicalOutputs(loadModule(sgbd)),
     chassis: entry.chassis,
   };
 };

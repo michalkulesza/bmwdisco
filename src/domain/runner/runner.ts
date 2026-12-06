@@ -2,6 +2,7 @@ import type { DiagnosticLink } from '@/link/types';
 import { NegativeResponseError, toError } from '@/protocol/errors';
 
 import { assessRunnable, contextOf } from '../actions/availability';
+import { XENON_PREPARE_DELAY_MS } from '../actions/frm3-xenon';
 import { systemClock } from '../clock';
 import { ActionUnavailableError, NothingToRunError, RunLimitError } from '../errors';
 import { MAX_RUN_MS, PRESET_LIMITS } from '../preset/limits';
@@ -100,7 +101,7 @@ export class PresetRunner {
       for (const element of plan.skipped) this.emit({ type: 'elementSkipped', element });
 
       this.warnIfTooFast(plan);
-      await this.prepare(plan);
+      await this.prepare(plan, limit.signal);
       do {
         const cycleStart = this.clock.now();
         await this.play(plan, limit.signal);
@@ -208,18 +209,29 @@ export class PresetRunner {
     });
   }
 
-  private async prepare(plan: RunPlan): Promise<void> {
+  private async prepare(plan: RunPlan, signal: AbortSignal): Promise<void> {
     const { ledger } = this.deps;
 
     for (const module of plan.modules) {
+      if (signal.aborted) return;
       ledger.openSession(module.module);
       await this.send(module, EXTENDED_SESSION);
     }
     for (const module of plan.silence) {
+      if (signal.aborted) return;
       ledger.silence(module.module);
       await this.send(module, COMMUNICATION_OFF);
     }
-    for (const module of plan.cluster) await this.startClusterFeedback(module);
+    for (const module of plan.cluster) {
+      if (signal.aborted) return;
+      await this.startClusterFeedback(module);
+    }
+    for (const send of plan.prerequisites ?? []) {
+      if (signal.aborted) return;
+      await this.sendPlanned(send);
+    }
+    if (plan.prerequisites?.length)
+      await this.waitUntil(this.clock.now() + XENON_PREPARE_DELAY_MS, signal);
   }
 
   private async startClusterFeedback(module: DetectedModule): Promise<void> {

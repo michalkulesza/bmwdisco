@@ -9,7 +9,7 @@ appId: com.michalkulesza.bimmerdisco
 - tapOn: Adapter
 - tapOn: Demo
 - tapOn: Car
-- tapOn: 'F10.*'
+- tapOn: 'F11.*'
 - runFlow: subflows/back.yaml
 - runFlow: subflows/back.yaml
 - tapOn: Connect
@@ -17,19 +17,24 @@ appId: com.michalkulesza.bimmerdisco
     visible: BimmerDisco
     timeout: 20000
 
-# A simulated F10 has FRM3, but no equipment or physical mapping evidence.
-- scrollUntilVisible:
-    element: 'Double flash.*'
-- assertVisible: 'Double flash.*Choose the headlight equipment.*'
-
-# A user equipment selection changes the recorded fact only; it does not validate a lamp map.
+# Select xenon equipment for the simulated F11's FRM3 xenon outputs.
 - tapOn: Settings
 - scrollUntilVisible:
     element: 'Headlight type'
-- assertVisible: '.*Selection alone does not verify a light command.*'
-- tapOn: Halogen
-- assertVisible: '.*Selection alone does not verify a light command.*'
+- tapOn: Xenon
+- assertVisible: 'FRM3 bi-xenon shutter and combined high-beam behavior is unverified.*'
 - runFlow: subflows/back.yaml
+
+# The F11's combined xenon high-beam preset can run in Demo for on-car testing.
+- scrollUntilVisible:
+    element: 'Double flash.*'
+- tapOn: 'Double flash.*'
+- extendedWaitUntil:
+    visible: 'Double flash,.*'
+    timeout: 10000
+- extendedWaitUntil:
+    visible: 'Double flash.*'
+    timeout: 10000
 
 # The editor exposes semantic intent separately from legacy physical elements.
 - scrollUntilVisible:
@@ -46,8 +51,15 @@ appId: com.michalkulesza.bimmerdisco
 - tapOn: 'Left front and rear indicators'
 - tapOn: 'Add to preset'
 - assertVisible: 'Left front and rear indicators'
+- tapOn: 'Hold final state'
 - tapOn: Test
-- assertVisible: 'The lamps and their release must be visibly verified.*'
+- extendedWaitUntil:
+    visible: Stop
+    timeout: 10000
+- tapOn: Stop
+- extendedWaitUntil:
+    visible: Test
+    timeout: 10000
 
 # Switch the drafted row to a simulator-supported legacy rear-fog output and hold it safely.
 - tapOn: 'Light: Left front and rear indicators'

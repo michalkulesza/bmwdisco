@@ -97,7 +97,11 @@ export const restoreControl = async (
     }
   }
   for (const { module, elements } of entries) {
-    for (const element of elements) {
+    // Release shutters before extinguishing their steady low-beam prerequisite.
+    const ordered = [...elements].sort(
+      (a, b) => Number(b === 'biXenonShutterBoth') - Number(a === 'biXenonShutterBoth'),
+    );
+    for (const element of ordered) {
       const off = Uint8Array.from(module.elements[element]!.off);
       await attempt(module.sgbd, 'elementOff', module.address, off, element);
     }

@@ -18,7 +18,7 @@
       "biXenonShutterBoth": "Both bi-xenon shutters"
     },
     "reasons": {
-      "equipmentUnknown": "Choose the headlight equipment in Settings. This action also needs a confirmed lamp test.",
+      "equipmentUnknown": "Choose the headlight equipment fitted to this car in Settings.",
       "equipmentConflict": "Headlight equipment information conflicts. Confirm the actual equipment before using this action.",
       "confirmationRequired": "The lamps and their release must be visibly verified for this car before this action can run.",
       "missingModule": "The required light module is missing.",
@@ -38,7 +38,8 @@
     "halogen": "Halogen",
     "xenon": "Xenon",
     "led": "LED",
-    "explanation": "Select the equipment actually fitted to this car. Selection alone does not verify a light command; new mappings require a visible lamp and release test.",
+    "explanation": "Select the equipment actually fitted to this car. Equipment selection helps choose compatible light actions, but does not verify their physical output.",
+    "frm3XenonTestNote": "FRM3 bi-xenon shutter and combined high-beam behavior is unverified and needs on-car testing. Low beams are held on during the shutter sequence, then restored.",
     "conflict": "Equipment information conflicts. Confirm the fitted equipment and repeat the lamp test before enabling dependent actions.",
     "readyRequired": "Stop light control and finish restoration before changing equipment."
   },
@@ -500,6 +501,7 @@
     "ambient2": "Ambient lighting 2",
     "brakeAll": "Brake lights",
     "brakeCenter": "Centre brake light",
+    "biXenonShutterBoth": "Both bi-xenon shutters",
     "brakeForceDisplay": "Brake force display",
     "brakeForceDisplayLeft": "Brake force display left",
     "brakeForceDisplayRight": "Brake force display right",

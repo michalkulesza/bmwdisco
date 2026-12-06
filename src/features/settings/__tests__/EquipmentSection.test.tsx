@@ -34,5 +34,7 @@ it('offers equipment selection only when ready and sends a facts event without c
   await waitFor(() =>
     expect(screen.getByRole('radio', { name: 'Halogen', checked: true })).toBeTruthy(),
   );
-  expect(screen.getByText(/Selection alone does not verify a light command/)).toBeTruthy();
+  expect(
+    screen.getByText(/Equipment selection helps choose compatible light actions/),
+  ).toBeTruthy();
 });

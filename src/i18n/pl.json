@@ -18,7 +18,7 @@
       "biXenonShutterBoth": "Obie przesłony bi-ksenonowe"
     },
     "reasons": {
-      "equipmentUnknown": "Wybierz typ reflektorów w Ustawieniach. To działanie wymaga też potwierdzonego testu lamp.",
+      "equipmentUnknown": "Wybierz w Ustawieniach typ reflektorów zamontowanych w tym aucie.",
       "equipmentConflict": "Informacje o reflektorach są sprzeczne. Przed użyciem działania potwierdź faktyczne wyposażenie.",
       "confirmationRequired": "Przed użyciem działania trzeba wzrokowo potwierdzić pracę lamp i zwolnienie sterowania w tym aucie.",
       "missingModule": "Brakuje wymaganego modułu świateł.",
@@ -38,7 +38,8 @@
     "halogen": "Halogen",
     "xenon": "Ksenon",
     "led": "LED",
-    "explanation": "Wybierz wyposażenie faktycznie zamontowane w tym aucie. Sam wybór nie weryfikuje polecenia; nowe mapowania wymagają obserwacji lamp i zwolnienia sterowania.",
+    "explanation": "Wybierz wyposażenie faktycznie zamontowane w tym aucie. Wybór pomaga dobrać zgodne działania świateł, ale nie potwierdza ich fizycznego działania.",
+    "frm3XenonTestNote": "Działanie przesłon bi-ksenonowych FRM3 i wspólne sterowanie światłami drogowymi nie zostało sprawdzone i wymaga testu w aucie. Podczas sekwencji przesłon światła mijania pozostają włączone, a potem są przywracane.",
     "conflict": "Informacje o wyposażeniu są sprzeczne. Potwierdź zamontowane reflektory i powtórz test lamp przed włączeniem zależnych działań.",
     "readyRequired": "Zatrzymaj sterowanie światłami i zakończ przywracanie przed zmianą wyposażenia."
   },
@@ -500,6 +501,7 @@
     "ambient2": "Oświetlenie ambient 2",
     "brakeAll": "Światła stop",
     "brakeCenter": "Trzecie światło stop",
+    "biXenonShutterBoth": "Obie przesłony bi-ksenonowe",
     "brakeForceDisplay": "Wyświetlacz siły hamowania",
     "brakeForceDisplayLeft": "Wyświetlacz siły hamowania lewy",
     "brakeForceDisplayRight": "Wyświetlacz siły hamowania prawy",

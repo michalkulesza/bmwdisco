@@ -2,6 +2,7 @@ import { categoryOf, isElementId, type ElementId } from '@/data/elements';
 
 import { assessSteps, contextOf } from '../actions/availability';
 import { adaptEffectSteps } from '../actions/effect-actions';
+import { XENON_LOW_BEAMS } from '../actions/frm3-xenon';
 import { ActionUnavailableError, NothingToRunError } from '../errors';
 import { effectToSteps } from '../preset/effect-preset';
 import { EFFECT_TICK_MS } from '../preset/limits';
@@ -28,6 +29,7 @@ export interface RunPlan {
   silence: DetectedModule[];
   cluster: DetectedModule[];
   skipped: ElementId[];
+  prerequisites?: PlannedSend[];
 }
 
 export interface PlanInput {
@@ -110,5 +112,22 @@ export const buildPlan = (input: PlanInput, car: DetectedCar): RunPlan => {
     ? car.modules.filter((module) => module.module.elements.clusterFeedback)
     : [];
 
-  return { steps, endMs: assessment.endMs, modules, silence, cluster, skipped };
+  const needsXenonPreparation = assessment.steps.some(
+    (step) =>
+      step.state === 'on' && step.targets.some((target) => target.element === 'biXenonShutterBoth'),
+  );
+  const prerequisites = needsXenonPreparation
+    ? modules
+        .filter((module) =>
+          sends.some((send) => send.module === module && send.element === 'biXenonShutterBoth'),
+        )
+        .flatMap((module) =>
+          XENON_LOW_BEAMS.map((element) => ({
+            module,
+            element,
+            payload: Uint8Array.from(module.module.elements[element]!.on),
+          })),
+        )
+    : [];
+  return { steps, endMs: assessment.endMs, modules, silence, cluster, skipped, prerequisites };
 };

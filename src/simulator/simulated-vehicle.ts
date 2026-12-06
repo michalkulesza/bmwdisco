@@ -1,4 +1,5 @@
 import { loadModule } from '@/data/generated';
+import { withPhysicalOutputs } from '@/data/module-outputs';
 import type { ElementId, Module } from '@/data/types';
 import { asciiToBytes } from '@/protocol/bytes';
 import type { Unsubscribe } from '@/transport/types';
@@ -49,7 +50,7 @@ export class SimulatedVehicle {
 
     const vin = asciiToBytes(this.vin);
     for (const sgbd of this.profile.modules) {
-      const module = loadModule(sgbd);
+      const module = withPhysicalOutputs(loadModule(sgbd));
       const simulated = new SimulatedModule(
         module,
         identityFor(module, this.profile.chassis),

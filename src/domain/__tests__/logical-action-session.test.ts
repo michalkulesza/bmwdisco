@@ -86,7 +86,7 @@ describe('logical action session integration', () => {
 
   it.each([
     ['equipmentUnknown', 'bothHighBeams'],
-    ['noSemanticMapping', 'biXenonShutterBoth'],
+    ['equipmentUnknown', 'biXenonShutterBoth'],
   ] as const)(
     'reports %s from shared action assessment and sends no wire command',
     async (reason, action) => {
@@ -264,9 +264,10 @@ describe('logical action session integration', () => {
     expect(rig.context().car!.actionContext!.revision).toBe(1);
   });
 
-  it('blocks an unsupported action mixed with a supported legacy output without partially executing', async () => {
+  it('blocks a per-side FRM3 xenon high-beam action mixed with a supported legacy output without partially executing', async () => {
     const rig = createRig(makeVehicle('F11'));
     await connect(rig);
+    rig.actor.send({ type: 'SET_VEHICLE_FACTS', facts: factsFor(rig, 'xenon') });
     rig.vehicle.clearLog();
     const item = {
       id: 'mixed-semantic-legacy',
@@ -275,7 +276,7 @@ describe('logical action session integration', () => {
       icon: 'Car',
       steps: [
         { type: 'set' as const, elements: ['frontLeftIndicator' as const], state: 'on' as const },
-        { type: 'action' as const, actions: ['bothHighBeams' as const], state: 'on' as const },
+        { type: 'action' as const, actions: ['highBeamLeft' as const], state: 'on' as const },
       ],
     };
 

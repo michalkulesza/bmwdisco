@@ -68,8 +68,23 @@ const flatten = (
     }
     atMs += step.durationMs ?? 0;
   }
-  const status =
-    missing.length === 0
+  const hasShutters = resolved.some((step) =>
+    step.targets.some((target) => target.element === 'biXenonShutterBoth'),
+  );
+  const hasCompetingOutput = resolved.some((step) =>
+    step.targets.some(
+      (target) =>
+        target.module.sgbd === 'FRM3' &&
+        ['lowBeamLeft', 'lowBeamRight', 'allOutputs'].includes(target.element),
+    ),
+  );
+  const incompatibleXenonPrerequisite = hasShutters && hasCompetingOutput;
+  if (incompatibleXenonPrerequisite) {
+    missing.push({ status: 'unsupported', reason: 'noSemanticMapping', intent: 'bothHighBeams' });
+  }
+  const status = incompatibleXenonPrerequisite
+    ? 'unsupported'
+    : missing.length === 0
       ? resolved.length
         ? 'runnable'
         : 'unsupported'

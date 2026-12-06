@@ -1,8 +1,20 @@
 # Logical light actions: implementation plan
 
-Date: 2026-10-17. Status: software foundation implemented on 2026-10-17; hardware mapping gates remain pending. See PLAN.md for validation results and logical-actions-inventory.md for the current 140-effect source inventory (the original planning estimate below was 139). No ECU payload or generated module was changed.
+Date: 2026-10-17; updated 2026-10-18. Status: software foundation implemented; FRM3 indicators and combined xenon high beams enabled for direct testing by user request; physical results pending. See PLAN.md for validation results and logical-actions-inventory.md for the current 140-effect source inventory (the original planning estimate below was 139). No ECU payload or generated module was changed.
 
 This plan follows the safety policy in [PLAN.md](PLAN.md) and records the implementation contracts, rollout sequence, and validation gates for logical lighting actions.
+
+## 2026-10-18 implementation update
+
+The user explicitly authorized enabling the F11 mappings for direct car testing without a physical-confirmation unlock. This supersedes the initial FRM3 indicator and xenon release gates below. Equipment selection still distinguishes xenon from halogen and does not count as physical verification.
+
+- Complete FRM3 front/rear indicator compositions are available for testing.
+- FRM3 xenon `bothHighBeams` and `biXenonShutterBoth` use the existing combined `BI_XENON_ON/OFF` commands. There is no left/right shutter route, and FL_L/R remain excluded from xenon high-beam intent.
+- A tracked physical-output overlay promotes the existing shutter command pair without changing generated data or command bytes. Both low beams are turned on once before shutter playback, with a candidate 1 s settling delay, and stay on across all flashes and loop cycles. Cleanup releases shutters first, then low beams, then the default session. This sequence and delay remain unverified on hardware.
+- Mixed presets that explicitly operate those prerequisite outputs during shutter playback are rejected. Stop, failure, backgrounding and disconnect retain physical-ledger cleanup.
+- Hardware mappings are described as compatibility candidates, never as physically verified based on equipment choice or diagnostic replies. Demo evidence is simulation only. No mandatory diagnostic confirmation flow is added.
+
+The remaining sections preserve the original implementation design and its historical gates; refer to PLAN.md for current validation and hardware observations.
 
 ## 1. Scope and decisions
 

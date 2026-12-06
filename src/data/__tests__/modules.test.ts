@@ -2,6 +2,7 @@ import { describeModule, toHex } from '../__fixtures__/helpers';
 import { F10_FRM3_ORACLE, F32_FEM_20_ORACLE, type OracleTable } from '../__fixtures__/oracle';
 import { ELEMENT_IDS, categoryOf } from '../elements';
 import { MODULE_SGBDS, loadModule } from '../generated';
+import { withPhysicalOutputs } from '../module-outputs';
 
 const expectOracle = (sgbd: (typeof MODULE_SGBDS)[number], oracle: OracleTable) => {
   const { elements } = loadModule(sgbd);
@@ -153,8 +154,22 @@ describe('element catalog', () => {
   });
 
   it('is fully used by at least one module', () => {
-    const used = new Set(MODULE_SGBDS.flatMap((sgbd) => Object.keys(loadModule(sgbd).elements)));
+    const used = new Set(
+      MODULE_SGBDS.flatMap((sgbd) => Object.keys(withPhysicalOutputs(loadModule(sgbd)).elements)),
+    );
 
     expect(ELEMENT_IDS.filter((id) => !used.has(id))).toEqual([]);
+  });
+
+  it('adds the tracked FRM3 shutter output without mutating generated data', () => {
+    const generated = loadModule('FRM3');
+    const runtime = withPhysicalOutputs(generated);
+
+    expect(generated.elements.biXenonShutterBoth).toBeUndefined();
+    expect(runtime.elements.biXenonShutterBoth).toEqual({
+      on: generated.commands.BI_XENON_ON,
+      off: generated.commands.BI_XENON_OFF,
+    });
+    expect(runtime.elements).not.toBe(generated.elements);
   });
 });

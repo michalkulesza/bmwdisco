@@ -54,9 +54,134 @@ const semanticItem = (states: ('on' | 'off')[] = ['on', 'off']): RunnableItem =>
   }),
 });
 
+const xenonItem = (state: 'on' | 'off' = 'on'): RunnableItem => ({
+  kind: 'preset',
+  preset: parsePreset({
+    id: 'frm-xenon',
+    name: 'FRM xenon',
+    color: 'blue',
+    icon: 'Car',
+    steps: [
+      { type: 'action', actions: ['bothHighBeams'], state, durationMs: 50 },
+      ...(state === 'on'
+        ? [{ type: 'action' as const, actions: ['bothHighBeams' as const], state: 'off' as const }]
+        : []),
+    ],
+  }),
+});
+
 afterEach(() => jest.useRealTimers());
 
 describe('logical action runner physical expansion', () => {
+  it('prepares steady xenon low beams once, cycles shutters, then cleans shutters before low beams', async () => {
+    const { vehicle, frm, car, runner } = await setup();
+    car.actionContext = {
+      facts: { headlightType: 'xenon', vehicleBinding: 'demo-xenon', revision: 0 },
+      validations: [],
+      revision: 0,
+      demo: true,
+    };
+    const result = await settle(runner.run(xenonItem()));
+    const left = frm.module.elements.lowBeamLeft!;
+    const right = frm.module.elements.lowBeamRight!;
+    const shutter = frm.module.elements.biXenonShutterBoth!;
+    expect(result.status).toBe('completed');
+    expect(wireLog(vehicle)).toEqual([
+      `${frm.address.toString(16)}:1003`,
+      `${frm.address.toString(16)}:${bytes(Uint8Array.from(left.on))}`,
+      `${frm.address.toString(16)}:${bytes(Uint8Array.from(right.on))}`,
+      `${frm.address.toString(16)}:${bytes(Uint8Array.from(shutter.on))}`,
+      `${frm.address.toString(16)}:${bytes(Uint8Array.from(shutter.off))}`,
+      `${frm.address.toString(16)}:${bytes(Uint8Array.from(shutter.off))}`,
+      `${frm.address.toString(16)}:${bytes(Uint8Array.from(left.off))}`,
+      `${frm.address.toString(16)}:${bytes(Uint8Array.from(right.off))}`,
+      `${frm.address.toString(16)}:1001`,
+    ]);
+    expect(result.cleanup.restored).toBe(true);
+  });
+
+  it('does not turn the steady low beams on for an off-only shutter preset', async () => {
+    const { vehicle, frm, car, runner } = await setup();
+    car.actionContext = {
+      facts: { headlightType: 'xenon', vehicleBinding: 'demo-xenon', revision: 0 },
+      validations: [],
+      revision: 0,
+      demo: false,
+    };
+    const result = await settle(runner.run(xenonItem('off')));
+    const left = frm.module.elements.lowBeamLeft!;
+    const right = frm.module.elements.lowBeamRight!;
+    expect(result.status).toBe('completed');
+    expect(wireLog(vehicle)).not.toContain(
+      `${frm.address.toString(16)}:${bytes(Uint8Array.from(left.on))}`,
+    );
+    expect(wireLog(vehicle)).not.toContain(
+      `${frm.address.toString(16)}:${bytes(Uint8Array.from(right.on))}`,
+    );
+  });
+
+  it('Stop during xenon preparation skips shutter pulses and restores the low beams', async () => {
+    const { vehicle, link, frm, car, runner } = await setup();
+    car.actionContext = {
+      facts: { headlightType: 'xenon', vehicleBinding: 'demo-xenon', revision: 0 },
+      validations: [],
+      revision: 0,
+      demo: true,
+    };
+    const left = frm.module.elements.lowBeamLeft!;
+    const right = frm.module.elements.lowBeamRight!;
+    const shutter = frm.module.elements.biXenonShutterBoth!;
+    const controller = new AbortController();
+    const original = link.request.bind(link);
+    jest.spyOn(link, 'request').mockImplementation((ecu, payload, options) =>
+      original(ecu, payload, options).then((response) => {
+        if (ecu === frm.address && bytes(payload) === bytes(Uint8Array.from(right.on)))
+          controller.abort();
+        return response;
+      }),
+    );
+    const result = await settle(runner.run(xenonItem(), controller.signal));
+    const log = wireLog(vehicle);
+    expect(result.status).toBe('aborted');
+    expect(log).not.toContain(`${frm.address.toString(16)}:${bytes(Uint8Array.from(shutter.on))}`);
+    expect(log).toContain(`${frm.address.toString(16)}:${bytes(Uint8Array.from(left.off))}`);
+    expect(log).toContain(`${frm.address.toString(16)}:${bytes(Uint8Array.from(right.off))}`);
+    expect(log.at(-1)).toBe(`${frm.address.toString(16)}:1001`);
+    expect(result.cleanup.restored).toBe(true);
+  });
+
+  it('attempts low-beam OFF and keeps cleanup pending when shutter OFF is refused', async () => {
+    const { link, frm, car, ledger, runner } = await setup();
+    car.actionContext = {
+      facts: { headlightType: 'xenon', vehicleBinding: 'physical-test-car', revision: 0 },
+      validations: [],
+      revision: 0,
+      demo: false,
+    };
+    const left = frm.module.elements.lowBeamLeft!;
+    const right = frm.module.elements.lowBeamRight!;
+    const shutter = frm.module.elements.biXenonShutterBoth!;
+    const shutterOff = bytes(Uint8Array.from(shutter.off));
+    const attempted: string[] = [];
+    const original = link.request.bind(link);
+    jest.spyOn(link, 'request').mockImplementation((ecu, payload, options) => {
+      if (ecu === frm.address) attempted.push(bytes(payload));
+      if (ecu === frm.address && bytes(payload) === shutterOff)
+        return Promise.reject(new NegativeResponseError(payload[0]!, 0x22));
+      return original(ecu, payload, options);
+    });
+    const result = await settle(runner.run(xenonItem()));
+    expect(result.status).toBe('failed');
+    expect(attempted).toContain(bytes(Uint8Array.from(left.off)));
+    expect(attempted).toContain(bytes(Uint8Array.from(right.off)));
+    expect(attempted.indexOf(shutterOff)).toBeLessThan(
+      attempted.indexOf(bytes(Uint8Array.from(left.off))),
+    );
+    expect(attempted.at(-1)).toBe('1001');
+    expect(result.cleanup.restored).toBe(false);
+    expect(ledger.hasPending).toBe(true);
+  });
+
   it('sends validated FRM3 indicator targets front then rear and restores both before default session', async () => {
     const { vehicle, frm, runner } = await setup();
     const result = await settle(runner.run(semanticItem()));
